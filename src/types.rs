@@ -10,10 +10,17 @@ macro_rules! id_type {
     ($(#[$meta:meta])* $name:ident) => {
         $(#[$meta])*
         #[derive(
-            Debug, Default, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize,
+            Debug, Default, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize,
         )]
         #[serde(transparent)]
         pub struct $name(pub i64);
+
+        /// Reads `null` as 0, as the service's Go clients do.
+        impl<'de> Deserialize<'de> for $name {
+            fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+                Ok(Self(Option::<i64>::deserialize(deserializer)?.unwrap_or_default()))
+            }
+        }
 
         impl $name {
             /// Returns the raw value.
@@ -163,6 +170,7 @@ pub struct RunnerGroup {
     /// Runner group name.
     pub name: String,
     /// Number of runners in the group.
+    #[serde(deserialize_with = "null_as_default")]
     pub size: i64,
     /// Whether this is the default group.
     #[serde(rename = "isDefaultGroup")]
@@ -554,6 +562,7 @@ pub struct JobInfo {
     /// Job display name.
     pub job_display_name: String,
     /// Workflow run ID.
+    #[serde(deserialize_with = "null_as_default")]
     pub workflow_run_id: i64,
     /// Event that triggered the workflow.
     pub event_name: String,
@@ -765,6 +774,36 @@ const GO_ZERO_TIME_SECS: i64 = -62_135_596_800;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn session_with_null_numbers_reads_as_zero() {
+        // A session refresh once answered with `null` in a number field.
+        let session: SessionInfo = serde_json::from_str(
+            r#"{"sessionId": "s", "ownerName": "o",
+                "runnerScaleSet": {"id": null, "name": "n", "runnerGroupId": null,
+                                   "runnerGroupName": "g", "labels": [], "statistics": null},
+                "messageQueueUrl": "u", "messageQueueAccessToken": "t",
+                "statistics": {"totalAssignedJobs": null}}"#,
+        )
+        .unwrap();
+        let set = session.runner_scale_set.unwrap();
+        assert_eq!(set.id, ScaleSetId(0));
+        assert_eq!(set.runner_group_id, RunnerGroupId(0));
+
+        let group: RunnerGroup =
+            serde_json::from_str(r#"{"id": null, "name": "g", "size": null}"#).unwrap();
+        assert_eq!((group.id, group.size), (RunnerGroupId(0), 0));
+
+        let job: JobInfo =
+            serde_json::from_str(r#"{"runnerRequestId": null, "workflowRunId": null}"#).unwrap();
+        assert_eq!(
+            (job.runner_request_id, job.workflow_run_id),
+            (JobRequestId(0), 0)
+        );
+
+        let id: ScaleSetId = serde_json::from_str("7").unwrap();
+        assert_eq!(id, ScaleSetId(7));
+    }
 
     #[test]
     fn decodes_job_messages_in_order() {
