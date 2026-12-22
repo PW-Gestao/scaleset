@@ -127,9 +127,10 @@ pub const LABEL_TYPE_SYSTEM: &str = "System";
 #[non_exhaustive]
 pub struct Label {
     /// The label text.
+    #[serde(default, deserialize_with = "null_as_default")]
     pub name: String,
     /// The label type. Empty values are sent as [`LABEL_TYPE_SYSTEM`].
-    #[serde(rename = "type", default)]
+    #[serde(rename = "type", default, deserialize_with = "null_as_default")]
     pub label_type: String,
 }
 
@@ -183,6 +184,7 @@ pub struct RunnerGroup {
 #[non_exhaustive]
 pub struct RunnerSetting {
     /// Stops runners from updating themselves.
+    #[serde(deserialize_with = "null_as_default")]
     pub disable_update: bool,
 }
 
@@ -228,15 +230,22 @@ pub struct RunnerScaleSet {
     /// Scale set ID.
     pub id: ScaleSetId,
     /// Scale set name.
+    #[serde(default, deserialize_with = "null_as_default")]
     pub name: String,
     /// ID of the runner group the scale set belongs to.
     pub runner_group_id: RunnerGroupId,
     /// Name of the runner group the scale set belongs to.
+    #[serde(default, deserialize_with = "null_as_default")]
     pub runner_group_name: String,
     /// Labels workflows can target.
+    #[serde(default, deserialize_with = "null_as_default")]
     pub labels: Vec<Label>,
     /// Runner settings.
-    #[serde(rename = "RunnerSetting")]
+    #[serde(
+        rename = "RunnerSetting",
+        default,
+        deserialize_with = "null_as_default"
+    )]
     pub runner_setting: RunnerSetting,
     /// When the scale set was created.
     #[serde(deserialize_with = "optional_time")]
@@ -449,6 +458,7 @@ pub struct SessionInfo {
     /// Session ID.
     pub session_id: SessionId,
     /// Owner name given when the session was created.
+    #[serde(default, deserialize_with = "null_as_default")]
     pub owner_name: String,
     /// The scale set the session belongs to.
     pub runner_scale_set: Option<RunnerScaleSet>,

@@ -148,7 +148,7 @@ async fn refreshes_expired_queue_token_once() {
 }
 
 #[tokio::test]
-async fn refresh_reads_null_numbers_as_zero() {
+async fn refresh_reads_null_fields_as_empty() {
     let fake = Fake::start().await;
     let session = session(&fake).await;
 
@@ -166,12 +166,16 @@ async fn refresh_reads_null_numbers_as_zero() {
         .await;
     // The service has answered a refresh with `null` in number fields.
     let mut refreshed = session_json(&fake.server.uri(), "new");
+    refreshed["ownerName"] = json!(null);
     refreshed["runnerScaleSet"] = json!({
         "id": null,
-        "name": "set",
+        "name": null,
         "runnerGroupId": null,
-        "runnerGroupName": "default",
-        "labels": [{"name": "set", "type": "System"}],
+        "runnerGroupName": null,
+        "labels": null,
+        "RunnerSetting": null,
+        "createdOn": null,
+        "runnerJitConfigUrl": null,
         "statistics": {"totalAssignedJobs": null}
     });
     Mock::given(method("PATCH"))
@@ -189,6 +193,8 @@ async fn refresh_reads_null_numbers_as_zero() {
     let set = info.runner_scale_set.as_ref().unwrap();
     assert_eq!(set.id, ScaleSetId(0));
     assert_eq!(set.runner_group_id, RunnerGroupId(0));
+    assert!(set.name.is_empty() && set.runner_group_name.is_empty() && set.labels.is_empty());
+    assert!(info.owner_name.is_empty());
 }
 
 #[tokio::test]
